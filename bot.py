@@ -20,6 +20,7 @@ BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 OWNER_ID = int(os.environ.get("OWNER_ID", "8283878643"))
 BOT_USERNAME = os.environ.get("BOT_USERNAME", "").lstrip("@")
 STORAGE_CHANNEL_ENV = os.environ.get("STORAGE_CHANNEL_ID", "").strip()
+PORT = int(os.environ.get("PORT", "8080"))
 STATE_FILE = os.path.join(tempfile.gettempdir(), "bot_runtime_state.json")
 HAS_FFMPEG = shutil.which("ffmpeg") is not None
 
@@ -627,6 +628,36 @@ async def queue_worker() -> None:
       await handle_job(job)
     finally:
       link_queue.task_done()
+
+
+async def start_http_health_server() -> asyncio.AbstractServer:
+  async def handle_client(
+      reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+  ) -> None:
+    try:
+      await reader.read(1024)
+      body = b"OK"
+      response = (
+          b"HTTP/1.1 200 OK\r\n"
+          b"Content-Type: text/plain; charset=utf-8\r\n"
+          + f"Content-Length: {len(body)}\r\n".encode("ascii")
+          + b"Connection: close\r\n\r\n"
+          + body
+      )
+      writer.write(response)
+      await writer.drain()
+    except Exception:
+      pass
+    finally:
+      try:
+        writer.close()
+        await writer.wait_closed()
+      except Exception:
+        pass
+
+  server = await asyncio.start_server(handle_client, host="0.0.0.0", port=PORT)
+  print(f"HTTP health server listening on 0.0.0.0:{PORT}")
+  return server
 
 
 async def build_status_text() -> str:
@@ -1245,6 +1276,7 @@ async def on_text_message(client: Client, message: Message) -> None:
 async def run_bot() -> None:
   global active_task
   cleanup_all_temps()
+  server = await start_http_health_server()
   await app.start()
   await get_bot_username(app)
   active_task = asyncio.create_task(queue_worker())
@@ -1254,6 +1286,8 @@ async def run_bot() -> None:
   finally:
     if active_task:
       active_task.cancel()
+    server.close()
+    await server.wait_closed()
     cleanup_all_temps()
     await app.stop()
 
