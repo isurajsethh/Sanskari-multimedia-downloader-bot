@@ -656,7 +656,7 @@ async def start_http_health_server() -> asyncio.AbstractServer:
         pass
 
   server = await asyncio.start_server(handle_client, host="0.0.0.0", port=PORT)
-  print(f"HTTP health server listening on 0.0.0.0:{PORT}")
+  print(f"HTTP health server listening on 0.0.0.0:{PORT}", flush=True)
   return server
 
 
@@ -1277,10 +1277,18 @@ async def run_bot() -> None:
   global active_task
   cleanup_all_temps()
   server = await start_http_health_server()
-  await app.start()
-  await get_bot_username(app)
+  print("Starting Pyrogram client...", flush=True)
+  try:
+    await app.start()
+    me = await app.get_me()
+    print(f"Pyrogram started as @{me.username} ({me.id})", flush=True)
+  except Exception as e:
+    print(f"FATAL app.start error: {e}", flush=True)
+    server.close()
+    await server.wait_closed()
+    return
   active_task = asyncio.create_task(queue_worker())
-  print(f"Bot started. FFmpeg available: {HAS_FFMPEG}")
+  print(f"Bot started. FFmpeg available: {HAS_FFMPEG}", flush=True)
   try:
     await asyncio.Event().wait()
   finally:
