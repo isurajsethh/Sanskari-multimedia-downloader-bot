@@ -71,6 +71,7 @@ app = Client(
     api_hash=API_HASH,
     bot_token=BOT_TOKEN,
     workers=4,
+    in_memory=True,
 )
 
 
