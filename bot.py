@@ -751,6 +751,7 @@ async def cmd_start(client: Client, message: Message) -> None:
   if not user:
     return
   uid = user.id
+  print(f"DEBUG /start received from uid={uid}, OWNER_ID={OWNER_ID}", flush=True)
   parts = message.text.split(maxsplit=1)
   payload = parts[1].strip() if len(parts) > 1 else ""
 
@@ -784,6 +785,7 @@ async def cmd_start(client: Client, message: Message) -> None:
       return
 
   if not is_admin_or_owner(uid):
+    print(f"DEBUG /start ignored: uid={uid} is not owner/admin", flush=True)
     return
 
   await message.reply_text(
@@ -983,6 +985,7 @@ async def on_callback(client: Client, query: CallbackQuery) -> None:
   global cancel_current
   user = query.from_user
   uid = user.id if user else None
+  print(f"DEBUG callback from uid={uid}, data={query.data}", flush=True)
   if not is_admin_or_owner(uid):
     await query.answer("Authorized नहीं है।", show_alert=True)
     return
@@ -1215,6 +1218,7 @@ async def on_text_message(client: Client, message: Message) -> None:
   if not message.from_user:
     return
   uid = message.from_user.id
+  print(f"DEBUG text from uid={uid}: {(message.text or '')[:60]}", flush=True)
   if not is_admin_or_owner(uid):
     return
 
